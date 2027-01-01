@@ -1,6 +1,6 @@
 #!/bin/bash
-#SBATCH --job-name=muon-smol
-#SBATCH --time=01:00:00 # NB!!!
+#SBATCH --job-name=muon-primary
+#SBATCH --time=01:00:00
 #SBATCH --account=deep_learning
 #SBATCH --output=logs/%x-%A_%a.out
 #SBATCH --array=0-10%1
@@ -13,8 +13,8 @@ mkdir -p logs
 
 export OMP_NUM_THREADS=4
 
-EXP_GROUP="smol"
-MANIFEST_FILE="manifests/smol.tsv"
+EXP_GROUP="primary"
+MANIFEST_FILE="manifests/primary.tsv"
 
 CONFIG_LINE=$(sed -n "$((SLURM_ARRAY_TASK_ID+1))p" $MANIFEST_FILE)
 if [ -z "$CONFIG_LINE" ]; then
@@ -44,9 +44,3 @@ python train.py \
   --compute_hessian \
   --wc_sharpness \
   $CONFIG_LINE
-
-
-# FIXME!
-# max_iters 301
-# eval_interval 5
-# 
