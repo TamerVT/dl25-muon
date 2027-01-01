@@ -1,76 +1,41 @@
-# Hessian Dynamics of Muon: Why does it train so fast?
+# Why does Muon train so fast? Curvature on a small transformer
 
-Muon is a new matrix-aware optimizer that has recently been outperforming the industry-standard Adam in terms of convergence speed. But why exactly does it work so well? 
+We measured how sharp the loss surface is along the training path of the Muon optimizer and compared it with Adam, SGD and two
+ablated versions of Muon. The model is a small transformer on **Tiny Shakespeare**: a study of optimizers, not of language models.
 
-As part of the 2025 Deep Learning course at **ETH Zurich**, our team dove into the second-order properties of Muon’s training trajectory to find out. We used Hessian analysis to look under the hood of a Transformer model and discovered some unique dynamics that set Muon apart from traditional optimizers.
+Team project for Deep Learning at ETH Zurich, 2025. This is a fork of the team repository, [severinbratus/dl25-muon](https://github.com/severinbratus/dl25-muon).
 
-## What we found
+![Sharpness and worst-case sharpness during training](docs/sharpness.png)
 
-Our research uncovered a few key behaviors that explain Muon's efficiency:
+**Sharpness falls during training with Muon and rises with Adam and SGD.** Left: largest Hessian eigenvalue (log scale). Right: adaptive worst-case sharpness.
 
-* **Progressive Flattening:** While most optimizers see the loss landscape get "sharper" over time, Muon actually causes a dramatic decrease in sharpness. We call this "progressive flattening," and it's a fundamental departure from the dynamics seen in Adam.
-* **The "Slingshot" Effect:** Muon can achieve near-perfect memorization, but it often experiences a "slingshot" in validation loss late in training.This seems to happen right as the update matrices recover their rank and fully activate the model's capacity.
-* **The Newton-Schulz Bottleneck:** The effectiveness of Muon's orthogonalization isn't uniform. It struggles early in training—especially in attention layers—where high condition numbers make the Newton-Schulz approximation less accurate.
+![Training and validation loss](docs/loss.png)
 
+**Muon reaches the lowest training loss but overfits the most** on this small dataset: its validation loss is the highest at the end.
 
+Each curve is one training run of 300 steps with one seed.
 
-## Experiment Setup
+## What was compared
 
-We conducted an empirical comparison using an encoder-only Transformer trained on the **Tiny Shakespeare** dataset. To understand what makes Muon tick, we broke it down into its core components:
+| Name in the plots | Meaning |
+|---|---|
+| Muon | The full optimizer with approximate orthogonalization (Newton-Schulz) |
+| Muon w/ rescaling | Equal singular values, but the original matrix norm is kept |
+| Muon w/out ortho. | Muon without the orthogonalization step |
+| Adam, SGD | Standard baselines |
 
-1.  **Standard Muon:** The full optimizer using Newton-Schulz orthogonalization.
-2.  **Muon w/ Rescaling:** A version that equalizes singular values but keeps the original matrix norm, helping us isolate the effect of orthogonalization.
-3.  **Adam & SGD Baselines:** Our control group for comparing traditional vector-based optimization.
+## My part (Tamer van Teeffelen)
 
-## Getting the Code Running
+Adaptive worst-case sharpness and preconditioned Hessian measurements during training: `nanoGPT/monitor.py` and `nanoGPT/hessian_custom.py`.
 
-If you're working on the ETH student cluster, follow these steps to set up the environment and reproduce our experiments.
-
-### 1. Environment & Setup
-We recommend using Miniconda to manage the specific dependencies required for Hessian calculations.
-
-```bash
-# Clone the project
-git clone [https://github.com/severinbratus/dl25-muon](https://github.com/severinbratus/dl25-muon)
-cd dl25-muon
-
-# Build the environment
-conda env create -f environment.yml
-conda activate muongpt
-
-# Install the latest PyTorch nightly for cluster compatibility
-pip install --pre torch torchvision torchaudio --index-url [https://download.pytorch.org/whl/nightly/cu128](https://download.pytorch.org/whl/nightly/cu128)
-```
-
-### 2. Prepare the data
-We use a GPT-2 tokenized version of Shakespeare's plays.
+## Run it
 
 ```bash
-cd nanoGPT
-python data/shakespeare/prepare.py
+git clone https://github.com/TamerVT/dl25-muon.git && cd dl25-muon
+conda env create -f environment.yml && conda activate muongpt
+cd nanoGPT && python data/shakespeare/prepare.py
+bash run.sh                      # settings are at the top of the file
 ```
 
-
-### 3. Run experiments
-
-Control the settings by adjusting the `run.sh` file.
-
-```bash
-bash run.sh
-```
-
-### Repository structure
-
-- `nanoGPT/`: Our training backbone, modified to track second-order metrics like the Hessian trace and spectral density.
-- `muon_optim/`: Contains our implementation of the Muon optimizer and the custom rescaling baselines.
-- `results/`: Saved metrics and model checkpoints.
-
-
-### The Team
-
-- Severin Bratus
-- Andrei Lupasco
-- Tiberiu Musat
-- Tamer van Teeffelen
-
-This project was developed for the Deep Learning course (8 ECTS) at ETH Zurich, Spring 2025.
+The plots come from `nanoGPT/notebooks/figures.ipynb` and the saved measurements in `results/`.
+Based on [nanoGPT](https://github.com/karpathy/nanoGPT). MIT license.
